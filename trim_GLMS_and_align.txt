@@ -1,0 +1,237 @@
+library(stringr)
+
+
+source("/Users/dklu0001/Documents/20220220_Germany/DOCUMENTS/abt6/scripts/R/functions/microbiome_custom_functions.R")
+
+gene="PYRD"
+if(gene=="GLMS"){
+	endGLMS=read.table("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/all_glmS_seqs.fasta",  sep="\t")
+	endGLMS=read.table("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/all_glmS_seqs_PSEUDOMONAS.fasta",  sep="\t")
+}
+if(gene=="RPOZ"){
+	endGLMS=read.table("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/all_rpoZ_seqs.fasta",  sep="\t")
+}
+if(gene=="CRTI"){
+	endGLMS=read.table("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/all_crtI_seqs.fasta",  sep="\t")
+}
+if(gene=="PYRD"){
+	endGLMS=read.table("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/all_pyrD_seqs.fasta",  sep="\t")
+}
+if(gene=="FUR"){
+	endGLMS=read.table("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/all_fur_seqs_aligned.fasta",  sep="\t")
+}
+endGLMS=split_FASTA(endGLMS)
+#searches the Tn7 consensus sequence. Our chosen guide is actually base number 29 (s=29).
+
+DATE=format(Sys.time(), "%Y%m%e")
+
+#endGLMS=endGLMS[is.na(nchar(str_match(endGLMS[,2], "........................................CC..G.AA..T.GC.AA....GT.AC.GT.GA....")))==FALSE,]
+
+if(gene=="GLMS"){ endGLMS=str_match(endGLMS[,2], ".{76}$") }
+if(gene=="RPOZ"){ endGLMS=str_match(endGLMS[,2], ".{76}$") }
+if(gene=="CRTI"){ endGLMS=str_match(endGLMS[,2], "^.{150}") }
+if(gene=="PYRD"){ endGLMS=str_match(endGLMS[,2], "^.{1020}") 
+				  endGLMS=str_match(endGLMS, ".{76}$") }   #but cutting up to 33 from the 3' end, so should consider those after 33 but less than 41...considering those after 12 is also good though. this means for many seqs   
+if(gene=="FUR"){ endGLMS=str_match(endGLMS[,2], "^.{100}") 
+				  endGLMS=str_match(endGLMS, ".{76}$") } 
+
+endGLMS=endGLMS[is.na(endGLMS)==FALSE]
+
+glms_matrix=strsplit(endGLMS, split="")
+glms_matrix=do.call(rbind, glms_matrix)
+glms_matrix=rbind(glms_matrix, rep("A", ncol(glms_matrix)), rep("C", ncol(glms_matrix)), rep("T", ncol(glms_matrix)), rep("G", ncol(glms_matrix)))
+glms_matrix=apply(glms_matrix, 2, table)
+glms_matrix=glms_matrix-1
+
+which(glms_matrix[2,]>=.60*length(endGLMS))
+#which(glms_matrix[2,]>=.95*length(endGLMS))
+
+#no point to look at queries after 41 cause the guide is no longer in the CDS
+if(gene=="GLMS"){
+	guideset=c(5,12,38,41,42, 27)
+
+	choice=27+2
+ } 
+#our guide is 27 (29)  
+if(gene=="RPOZ"){
+	guideset=c(3,6,12,17,20,24,27,30,33,36,38,39,41,35)  
+	choice=35+2
+}  #our guide is 35 (37) 
+if(gene=="CRTI"){
+	guideset=c(26, 61, 80, 32, 11)
+	choice=11+2
+}  
+if(gene=="PYRD"){
+	guideset=c(29, 30, 33, 41)
+	choice=30+2
+}  
+if(gene=="FUR"){
+	guideset=c(10,13,20,25,28,41)
+	choice=25+2
+}  
+
+
+
+#PLOTS OF HOW MANY GUIDES WE NEED 
+pdf(file=paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/", gene, "_guides_needed_",DATE, ".pdf", sep="", collapse=""), width = 4, height = 4, useDingbats=FALSE)
+w=20
+plot(1:w, rep(0, w), ylim=c(0, 1), pch="")
+for(s in (guideset+2)){   #c(12,27,38,41,42) if s is more than 42, will run beyond conserved coding sequence
+    guide=substr(endGLMS, s, s+31)
+    print(c(s, guide[1]))
+    sorted_count=sort(table(guide), decreasing=TRUE)
+    running_count=c()
+    for(i in 1:length(sorted_count)){
+        running_count[i]=sum(sorted_count[1:i])/sum(sorted_count)
+    }
+    guide=cbind(paste(">", c(1:length(guide)), sep=""), guide)
+    guide=split_FASTA(guide, reverse=TRUE)
+    write.table(guide, paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/", gene, "guidetemp",s,".txt", sep=""), quote=FALSE, row.names = FALSE, col.names = FALSE)
+    #running_count97=as.matrix(read.table(paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/", gene, "running_count", s, ".txt", sep="")))
+	running_count93=as.matrix(read.table(paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/", gene, "running93_count", s, ".txt", sep="")))
+	points(running_count[1:w], type="l", col = adjustcolor("black", alpha.f = 0.4))
+		if(s==choice){points(running_count[1:w], type="l", col = adjustcolor("red", alpha.f = 1), lwd=2)}
+	#points(as.matrix(running_count97), type="l", col="red")
+	points(as.matrix(running_count93)[1:w], type="l", col = adjustcolor("blue", alpha.f = 0.4))
+		if(s==choice){points(running_count93[1:w], type="l", col = adjustcolor("red", alpha.f = 1), lwd=2)}
+}
+dev.off()
+
+pdf(file="/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication/hamPCR_FR1.pdf", width = 4, height = 4, useDingbats=FALSE)
+plot(c(1, 2), c(a, b), type="h", ylim=c(0,1), xlim=c(0, 3), lend=2, lwd=10)
+dev.off()
+
+
+#here do the usearch stuff for glmS
+#5,12,38,41,42, 27
+for i in 7 14 40 43 44 29
+do 
+echo "$i"
+usearch -fastx_uniques /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i".txt -fastaout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniques.fa -sizeout -relabel Uniq
+usearch -cluster_otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniques.fa -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus.fa -relabel Otu -minsize 1
+usearch -cluster_smallmem /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus.fa  -id 0.90 -centroids /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus93.fa -minsize 1
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus.fa -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotusotutab"$i".txt 
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus93.fa -id .93 -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus93otutab"$i".txt 
+done
+
+#here do the usearch stuff for glmS PSEUDOMONAS
+dir=/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/publication
+usearch -fastx_uniques "$dir"/all_glmS_seqs_PSEUDOMONAS2.fasta -fastaout "$dir"/all_glmS_seqs_PSEUDOMONAS_uniques.fa -sizeout -relabel Uniq
+usearch -cluster_otus "$dir"/all_glmS_seqs_PSEUDOMONAS_uniques.fa -otus "$dir"/all_glmS_seqs_PSEUDOMONAS_unique_otus.fa -relabel Otu -minsize 1
+usearch -cluster_smallmem /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus.fa  -id 0.93 -centroids /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus93.fa -minsize 1
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus.fa -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotusotutab"$i".txt 
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus93.fa -id .93 -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/GLMSguidetemp"$i"uniqueotus93otutab"$i".txt 
+done
+
+
+
+#here do the usearch stuff for pyrD
+#c(9, 29, 30, 33, 41)
+for i in 11 31 32 35 43
+do 
+echo "$i"
+usearch -fastx_uniques /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i".txt -fastaout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniques.fa -sizeout -relabel Uniq
+usearch -cluster_otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniques.fa -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniqueotus.fa -relabel Otu -minsize 1
+usearch -cluster_smallmem /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniqueotus.fa  -id 0.90 -centroids /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniqueotus93.fa -minsize 1
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniqueotus.fa -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniqueotusotutab"$i".txt 
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniqueotus93.fa -id .93 -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/PYRDguidetemp"$i"uniqueotus93otutab"$i".txt 
+done
+
+
+#here do the usearch stuff for FUR
+#guideset=c(10,13,20,25,28,41)
+for i in 12 15 22 27 30 43
+do 
+echo "$i"
+usearch -fastx_uniques /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i".txt -fastaout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniques.fa -sizeout -relabel Uniq
+usearch -cluster_otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniques.fa -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniqueotus.fa -relabel Otu -minsize 1
+usearch -cluster_smallmem /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniqueotus.fa  -id 0.90 -centroids /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniqueotus93.fa -minsize 1
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniqueotus.fa -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniqueotusotutab"$i".txt 
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniqueotus93.fa -id .93 -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/FURguidetemp"$i"uniqueotus93otutab"$i".txt 
+done
+
+
+
+
+#here do the usearch stuff for rpoZ
+#3,6,12,17,20,24,27,30,33,36,38,39,41,35
+for i in 5 8 14 19 22 26 29 32 35 38 40 41 43 37
+do 
+echo "$i"
+usearch -fastx_uniques /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i".txt -fastaout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniques.fa -sizeout -relabel Uniq
+usearch -cluster_otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniques.fa -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniqueotus.fa -relabel Otu -minsize 1
+usearch -cluster_smallmem /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniqueotus.fa  -id 0.90 -centroids /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniqueotus93.fa -minsize 1
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniqueotus.fa -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniqueotusotutab"$i".txt 
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniqueotus93.fa -id .93 -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/RPOZguidetemp"$i"uniqueotus93otutab"$i".txt 
+done
+
+
+#here do the usearch stuff for crtI
+#26, 61, 80, 32, 11)
+for i in 28 63 82 34 13
+do 
+echo "$i"
+usearch -fastx_uniques /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i".txt -fastaout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniques.fa -sizeout -relabel Uniq
+usearch -cluster_otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniques.fa -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniqueotus.fa -relabel Otu -minsize 1
+usearch -cluster_smallmem /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniqueotus.fa  -id 0.90 -centroids /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniqueotus93.fa -minsize 1
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniqueotus.fa -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniqueotusotutab"$i".txt 
+usearch -otutab /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i".txt -otus /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniqueotus93.fa -id .93 -otutabout /Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/CRTIguidetemp"$i"uniqueotus93otutab"$i".txt 
+done
+
+#here process those OTU tables for 97% with R
+gene="RPOZ"
+if(gene=="GLMS"){
+	guideset=c(5,12,38,41,42, 27)
+
+	choice=27+2
+ } 
+#our guide is 27 (29)
+if(gene=="RPOZ"){
+	guideset=c(3,6,12,17,20,24,27,30,33,36,38,39,41,35)  
+	choice=35+2
+}  #our guide is 35 (37) 
+if(gene=="CRTI"){
+	guideset=c(26, 61, 80, 32, 11)
+	choice=11+2
+}  
+if(gene=="PYRD"){
+	guideset=c(29, 30, 33, 41)
+}  
+
+for(s in (guideset+2)){   
+a=read.table(paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/",toupper(gene),"guidetemp",s,"uniqueotusotutab", s, ".txt", sep=""), sep="\t")
+a[,1]->rowname
+a=apply(a[,2:ncol(a)],2, as.numeric)
+rownames(a)=rowname
+a=rowSums(a)
+sorted_count=sort(a, decreasing=TRUE)
+    running_count=c()
+    for(i in 1:length(sorted_count)){
+        running_count[i]=sum(sorted_count[1:i])/sum(sorted_count)
+    }
+write.table(running_count, paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/Guidefiles/", gene, "running_count", s, ".txt", sep=""),  quote=FALSE, row.names = FALSE,
+            col.names = FALSE, sep="\t")
+}
+
+for(s in (guideset+2)){   
+a=read.table(paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/GuideFiles/",toupper(gene), "guidetemp",s,"uniqueotus93otutab", s, ".txt", sep=""), sep="\t")
+a[,1]->rowname
+a=apply(a[,2:ncol(a)],2, as.numeric)
+rownames(a)=rowname
+a=rowSums(a)
+sorted_count=sort(a, decreasing=TRUE)
+    running_count=c()
+    for(i in 1:length(sorted_count)){
+        running_count[i]=sum(sorted_count[1:i])/sum(sorted_count)
+    }
+write.table(running_count, paste("/Users/dklu0001/Documents/SLU/Projects/GLMS_tagging/Guidefiles/", gene, "running93_count", s, ".txt", sep=""),  quote=FALSE, row.names = FALSE,
+            col.names = FALSE, sep="\t")
+}
+
+
+
+
+
+
+
+
